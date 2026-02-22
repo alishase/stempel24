@@ -1,18 +1,18 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import { ENV } from "./config/env.js";
+import productRoutes from "./routes/product.route.js";
+import adminRoutes from "./routes/admin.route.js";
+
 const app = express();
 
 app.use(cors({ origin: ENV.FRONTEND_URL }));
+app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-app.get("/", (req, res) => {
-  res.json({
-    message: "Welcome to Stempel API",
-    endpoints: "/api/products, /api/messages",
-  });
-});
+app.use("/api/products", productRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.listen(ENV.PORT, () => {
   console.log("Server is running on port 3000");

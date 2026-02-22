@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  id           String          @id @default(uuid()) @db.Uuid
+  slug         String          @unique
+  name         String          @db.VarChar(255)
+  description  String?
+  price        Decimal         @db.Decimal(10, 2)
+  category     ProductCategory
+  printerModel String          @map("printer_model") @db.VarChar(128)
+  templateJson Json            @map("template_json")
+  previewUrl   String?         @map("preview_url") @db.VarChar(500)
+  isActive     Boolean         @default(true) @map("is_active")
+  widthMm      Int?            @map("width_mm")
+  heightMm     Int?            @map("height_mm")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  orderItems   OrderItem[]
+
+  @@index([category])
+  @@index([printerModel])
+  @@map("products")
+}
+
+model Order {
+  id               String      @id @default(uuid()) @db.Uuid
+  trackToken       String      @unique @map("track_token") @db.VarChar(64)
+  status           OrderStatus @default(pending_payment)
+  guestEmail       String      @map("guest_email") @db.VarChar(255)
+  guestName        String      @map("guest_name") @db.VarChar(255)
+  guestPhone       String?     @map("guest_phone") @db.VarChar(32)
+  subtotalPln      Decimal     @map("subtotal_pln") @db.Decimal(10, 2)
+  shippingPln      Decimal     @default(0) @map("shipping_pln") @db.Decimal(10, 2)
+  totalPln         Decimal     @map("total_pln") @db.Decimal(10, 2)
+  inpostPointId    String?     @map("inpost_point_id") @db.VarChar(64)
+  inpostPointName  String?     @map("inpost_point_name") @db.VarChar(255)
+  inpostShipmentId String?     @map("inpost_shipment_id") @db.VarChar(128)
+  p24SessionId     String?     @map("p24_session_id") @db.VarChar(128)
+  addressLine1     String?     @map("address_line1") @db.VarChar(255)
+  addressLine2     String?     @map("address_line2") @db.VarChar(255)
+  addressCity      String?     @map("address_city") @db.VarChar(100)
+  addressZip       String?     @map("address_zip") @db.VarChar(16)
+  customerNote     String?     @map("customer_note")
+  paidAt           DateTime?   @map("paid_at")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+  items            OrderItem[]
+  payment          Payment?
+  shipment         Shipment?
+
+  @@index([trackToken])
+  @@index([guestEmail])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                  String  @id @default(uuid()) @db.Uuid
+  orderId             String  @map("order_id") @db.Uuid
+  productId           String  @map("product_id") @db.Uuid
+  quantity            Int     @default(1)
+  unitPrice           Decimal @map("unit_price") @db.Decimal(10, 2)
+  customization       Json
+  renderUrl           String? @map("render_url") @db.VarChar(500)
+  productNameSnapshot String  @map("product_name_snapshot") @db.VarChar(255)
+  order               Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product             Product @relation(fields: [productId], references: [id])
+
+  @@map("order_items")
+}
+
+model Payment {
+  id               String        @id @default(uuid()) @db.Uuid
+  orderId          String        @unique @map("order_id") @db.Uuid
+  p24TransactionId String?       @map("p24_transaction_id") @db.VarChar(128)
+  p24SessionId     String?       @map("p24_session_id") @db.VarChar(128)
+  p24OrderId       String?       @map("p24_order_id") @db.VarChar(128)
+  method           PaymentMethod @default(p24_transfer)
+  amountPln        Decimal       @map("amount_pln") @db.Decimal(10, 2)
+  status           PaymentStatus @default(pending)
+  ipnPayload       Json?         @map("ipn_payload")
+  refundedAt       DateTime?     @map("refunded_at")
+  refundAmount     Decimal?      @map("refund_amount") @db.Decimal(10, 2)
+  refundP24Id      String?       @map("refund_p24_id") @db.VarChar(128)
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  order            Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([p24SessionId])
+  @@map("payments")
+}
+
+model Shipment {
+  id               String         @id @default(uuid()) @db.Uuid
+  orderId          String         @unique @map("order_id") @db.Uuid
+  inpostShipmentId String         @map("inpost_shipment_id") @db.VarChar(128)
+  trackingNumber   String?        @map("tracking_number") @db.VarChar(64)
+  status           ShipmentStatus @default(created)
+  labelUrl         String?        @map("label_url") @db.VarChar(500)
+  shipxPayload     Json?          @map("shipx_payload")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  deliveredAt      DateTime?      @map("delivered_at")
+  order            Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([inpostShipmentId])
+  @@index([trackingNumber])
+  @@map("shipments")
+}
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  role         AdminRole @default(manager)
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("admin_users")
+}
+
+model UploadedFile {
+  id          String   @id @default(uuid()) @db.Uuid
+  filename    String   @db.VarChar(255)
+  url         String   @db.VarChar(500)
+  mimeType    String   @map("mime_type") @db.VarChar(64)
+  sizeBytes   Int      @map("size_bytes")
+  orderItemId String?  @map("order_item_id") @db.Uuid
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("uploaded_files")
+}
+
+enum OrderStatus {
+  pending_payment
+  paid
+  in_production
+  shipped
+  delivered
+  cancelled
+  refunded
+}
+
+enum PaymentStatus {
+  pending
+  success
+  failed
+  refunded
+}
+
+enum PaymentMethod {
+  p24_transfer
+  blik
+  card
+}
+
+enum ProductCategory {
+  imienne
+  firmowe
+  ksiegowe
+  kancelaryjne
+  biurowe
+  datowniki
+  budowlane
+  magazynowe
+  lekarskie
+  okolicznosciowe
+  ex_libris
+  szkolne
+  motoryzacyjne
+  korespondencyjne
+  urzedowe
+  dla_dzieci
+}
+
+enum AdminRole {
+  superadmin
+  manager
+}
+
+enum ShipmentStatus {
+  created
+  confirmed
+  dispatched
+  delivered
+  returned
+}
