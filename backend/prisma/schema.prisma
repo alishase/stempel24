@@ -148,6 +148,7 @@ enum OrderStatus {
   delivered
   cancelled
   refunded
+  cart
 }
 
 enum PaymentStatus {
