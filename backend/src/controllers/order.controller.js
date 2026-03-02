@@ -101,8 +101,8 @@ export const addOrderItem = async (req, res) => {
     const subtotal = roundMoney(
       allItems.reduce(
         (sum, item) => sum + Number(item.unitPrice) * item.quantity,
-        0
-      )
+        0,
+      ),
     );
     const shipping = Number(cart.shippingPln);
     const total = roundMoney(subtotal + shipping);
@@ -163,12 +163,6 @@ export const getCart = async (req, res) => {
             customization: true,
             renderUrl: true,
             productNameSnapshot: true,
-            product: {
-              select: {
-                previewUrl: true,
-                slug: true,
-              },
-            },
           },
           orderBy: {
             id: "asc",
